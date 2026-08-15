@@ -1,0 +1,11 @@
+#!/usr/bin/env sh
+# Build brief §2 (Tooling): Husky pre-commit running lint + typecheck + unit tests.
+#
+# Ordered cheapest-first so the fastest failure wins. Nothing here is skippable with a flag;
+# if a check is genuinely wrong, fix the check.
+
+set -e
+
+npm run lint
+npm run typecheck
+npm run test

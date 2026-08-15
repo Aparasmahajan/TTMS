@@ -1,0 +1,159 @@
+/*
+ * TTMS design tokens.
+ *
+ * Every colour, size, weight and space in the product comes from this file. Components
+ * reference custom properties only — there is no hard-coded hex value anywhere else,
+ * which is what lets the dark theme be a token swap rather than a second stylesheet.
+ *
+ * Direction: technical and wireframe-like. Square corners, hairline borders, a light
+ * neutral ground, one steel-blue accent. Cards and panels are line drawings with no
+ * fill; the only solid accent object is the primary button.
+ */
+
+:root {
+  /* --- ground and ink ------------------------------------------------- */
+  --ground: #f4f5f6;
+  --surface: #ffffff;
+  --surface-sunken: #eceef0;
+  --surface-raised: #ffffff;
+  --overlay-scrim: rgba(23, 27, 31, 0.42);
+
+  --ink: #171b1f;
+  --ink-secondary: #4a545e;
+  --ink-tertiary: #6d7883;
+  --ink-inverse: #ffffff;
+
+  /* --- lines ----------------------------------------------------------- */
+  --line: #cdd3d9;
+  --line-strong: #9aa4ae;
+  --line-faint: #e2e6e9;
+  --hairline: 1px;
+
+  /* --- the single accent ---------------------------------------------- */
+  --accent: #2f5d8a;
+  --accent-hover: #26496c;
+  --accent-active: #1d3853;
+  --accent-ink: #ffffff;
+  --accent-faint: #e8eef4;
+  --accent-line: #b7c8d8;
+
+  /* --- semantic states -------------------------------------------------
+   * Never used alone to carry meaning: every marker pairs colour with a shape
+   * or a text label, so the board reads correctly without colour vision. */
+  --danger: #9c2f2f;
+  --danger-faint: #f7eaea;
+  --warning: #8a5a12;
+  --warning-faint: #f9f0e2;
+  --positive: #1f6a4a;
+  --positive-faint: #e6f1ec;
+  --info: #2f5d8a;
+
+  --focus-ring: #1d6fd6;
+
+  /* --- type ------------------------------------------------------------ */
+  --font-body: ui-sans-serif, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-heading: 'Roboto Condensed', 'Segoe UI Semibold', 'Arial Narrow', ui-sans-serif, system-ui,
+    sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
+
+  --text-metadata: 11px;
+  --text-small: 12px;
+  --text-body: 13px;
+  --text-title: 15px;
+  --text-heading: 18px;
+  --text-display: 22px;
+
+  --leading-tight: 1.25;
+  --leading-body: 1.45;
+
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-strong: 600;
+
+  /* --- space (4px base) ------------------------------------------------ */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 24px;
+  --space-8: 32px;
+
+  /* --- density --------------------------------------------------------- */
+  --row-height: 28px;
+  --row-height-relaxed: 32px;
+  --control-height: 26px;
+  --control-height-lg: 30px;
+  --topbar-height: 40px;
+  --sidebar-width: 208px;
+  --sidebar-width-collapsed: 44px;
+
+  /* Square corners are the point; this exists so one or two soft spots stay honest. */
+  --radius: 0px;
+  --radius-pill: 2px;
+
+  --shadow-panel: 0 1px 2px rgba(23, 27, 31, 0.08), 0 6px 18px rgba(23, 27, 31, 0.10);
+  --shadow-popover: 0 2px 10px rgba(23, 27, 31, 0.14);
+
+  --z-sticky: 10;
+  --z-topbar: 40;
+  --z-popover: 60;
+  --z-modal: 80;
+  --z-toast: 100;
+
+  --motion-fast: 90ms;
+  --motion: 150ms;
+  --easing: cubic-bezier(0.2, 0, 0.2, 1);
+}
+
+/* The dark theme swaps values only. No component knows which theme is active. */
+:root[data-theme='dark'] {
+  --ground: #14181c;
+  --surface: #1b2025;
+  --surface-sunken: #101418;
+  --surface-raised: #222830;
+  --overlay-scrim: rgba(5, 7, 9, 0.6);
+
+  --ink: #e6eaee;
+  --ink-secondary: #a8b3bd;
+  --ink-tertiary: #7d8892;
+  --ink-inverse: #101418;
+
+  --line: #333c45;
+  --line-strong: #4c5762;
+  --line-faint: #262d34;
+
+  --accent: #5b93cc;
+  --accent-hover: #74a6da;
+  --accent-active: #8fbae5;
+  --accent-ink: #0d1116;
+  --accent-faint: #1c2833;
+  --accent-line: #33475a;
+
+  --danger: #dd8080;
+  --danger-faint: #2b1c1c;
+  --warning: #d5a45c;
+  --warning-faint: #2a2317;
+  --positive: #6fc2a0;
+  --positive-faint: #16261f;
+  --info: #5b93cc;
+
+  --focus-ring: #6ba6f0;
+
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.5), 0 6px 18px rgba(0, 0, 0, 0.45);
+  --shadow-popover: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion: 0ms;
+  }
+}

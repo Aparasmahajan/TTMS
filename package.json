@@ -1,0 +1,40 @@
+{
+  "name": "ttms",
+  "private": true,
+  "version": "1.0.0",
+  "description": "TTMS — Ticket Management System. Multi-tenant issue tracker.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @ttms/web",
+    "build": "npm run build -w @ttms/shared && npm run build -w @ttms/core && npm run build -w @ttms/web",
+    "start": "npm run start -w @ttms/web",
+    "seed": "npm run seed -w @ttms/core",
+    "doctor": "npm run doctor -w @ttms/core",
+    "import:pg": "npm run import:pg -w @ttms/core",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc -b tsconfig.json --pretty false",
+    "lint": "eslint . --ext .ts,.tsx --max-warnings 0",
+    "format": "prettier --write \"**/*.{ts,tsx,md,json,css}\"",
+    "prepare": "husky || true"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@typescript-eslint/eslint-plugin": "^8.18.0",
+    "@typescript-eslint/parser": "^8.18.0",
+    "eslint": "^8.57.1",
+    "eslint-config-prettier": "^9.1.0",
+    "husky": "^9.1.7",
+    "prettier": "^3.4.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=20.11"
+  }
+}
