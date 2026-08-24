@@ -6,6 +6,9 @@ export * from './runtime.js';
 export * from './repos/types.js';
 export { ExcelRepositories } from './repos/excel/repositories.js';
 export { SqlRepositories, SqlAdapterNotWiredError, type SqlClient } from './repos/sql/repositories.js';
+export { createPgClient, type PgClientOptions, type PoolBackedSqlClient } from './repos/sql/pg-client.js';
+export { TABLES, type SqlTableDef, type TableName } from './repos/sql/tables.js';
+export { encodeCursor, decodeCursor } from './repos/cursor.js';
 
 export * from './workbook/store.js';
 export * from './workbook/driver.js';

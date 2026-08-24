@@ -15,16 +15,24 @@ import { apiGet, apiGetWithMeta } from './api';
  *
  *   /browse/OPS-12?from=list&q=project %3D "OPS" order by updated desc
  *   /browse/OPS-12?from=board&project=<id>&sprint=<id>
+ *   /browse/OPS-12?from=backlog&project=<id>
  *   /browse/OPS-12?from=search&q=login
  */
 
 export type ResultSetRef =
   | { kind: 'list'; query: string }
   | { kind: 'board'; projectId: string; sprintId: string | null }
+  | { kind: 'backlog'; projectId: string }
   | { kind: 'search'; term: string };
 
 interface BoardShape {
   statuses: Status[];
+  issues: IssueView[];
+}
+
+interface BacklogShape {
+  sections: { issueIds: string[] }[];
+  backlogIssueIds: string[];
   issues: IssueView[];
 }
 
@@ -42,6 +50,10 @@ export function browseHref(issueKey: string, from: ResultSetRef | null): string 
       params.set('from', 'board');
       params.set('project', from.projectId);
       if (from.sprintId) params.set('sprint', from.sprintId);
+      break;
+    case 'backlog':
+      params.set('from', 'backlog');
+      params.set('project', from.projectId);
       break;
     case 'search':
       params.set('from', 'search');
@@ -62,6 +74,10 @@ export function parseResultSet(params: URLSearchParams | null): ResultSetRef | n
   if (kind === 'board') {
     const projectId = params.get('project');
     return projectId ? { kind: 'board', projectId, sprintId: params.get('sprint') } : null;
+  }
+  if (kind === 'backlog') {
+    const projectId = params.get('project');
+    return projectId ? { kind: 'backlog', projectId } : null;
   }
   return null;
 }
@@ -101,6 +117,14 @@ export function useResultSetKeys(ref: ResultSetRef | null): { keys: string[]; is
     enabled: ref?.kind === 'board',
   });
 
+  // Same key as the backlog screen's own query, so stepping through it costs nothing.
+  const backlog = useQuery({
+    queryKey: ['backlog', ref?.kind === 'backlog' ? ref.projectId : ''],
+    queryFn: ({ signal }) =>
+      apiGet<BacklogShape>(`/backlog/${ref?.kind === 'backlog' ? ref.projectId : ''}`, signal),
+    enabled: ref?.kind === 'backlog',
+  });
+
   // Same key and same URL as the top bar's own search, so stepping through the results
   // walks exactly the list that was on screen rather than a second, differently-sized one.
   const search = useQuery({
@@ -121,7 +145,19 @@ export function useResultSetKeys(ref: ResultSetRef | null): { keys: string[]; is
   if (ref.kind === 'search') {
     return { keys: (search.data?.issues ?? []).map((issue) => issue.key), isLoading: search.isLoading };
   }
+  if (ref.kind === 'backlog') {
+    return { keys: backlogOrder(backlog.data), isLoading: backlog.isLoading };
+  }
   return { keys: boardOrder(board.data), isLoading: board.isLoading };
+}
+
+/** Sprint sections in order, then the backlog — the order the screen stacks them in. */
+function backlogOrder(data: BacklogShape | undefined): string[] {
+  if (!data) return [];
+  const keyById = new Map(data.issues.map((issue) => [issue.id, issue.key]));
+  return [...data.sections.flatMap((section) => section.issueIds), ...data.backlogIssueIds]
+    .map((id) => keyById.get(id))
+    .filter((key): key is string => Boolean(key));
 }
 
 /** Column by column, top to bottom — the order the board reads in and the arrows walk. */

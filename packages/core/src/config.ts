@@ -30,6 +30,8 @@ export interface Config {
   backupDir: string;
   maxBackups: number;
   repoAdapter: 'excel' | 'sql';
+  /** Required when repoAdapter is 'sql'; ignored otherwise. */
+  databaseUrl: string | undefined;
   jwtSecret: string;
   accessTokenTtlSeconds: number;
   refreshTokenTtlSeconds: number;
@@ -64,6 +66,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     backupDir: env.BACKUP_DIR ?? path.join(path.dirname(workbookPath), 'backups'),
     maxBackups: int(env.MAX_BACKUPS, 20),
     repoAdapter: (env.REPO_ADAPTER as 'excel' | 'sql') ?? 'excel',
+    databaseUrl: env.DATABASE_URL || undefined,
     jwtSecret: secret || 'ttms-development-secret-change-me-0123456789',
     accessTokenTtlSeconds: int(env.ACCESS_TOKEN_TTL, 15 * 60),
     refreshTokenTtlSeconds: int(env.REFRESH_TOKEN_TTL, 30 * 24 * 60 * 60),

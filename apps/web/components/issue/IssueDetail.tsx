@@ -16,11 +16,13 @@ import type {
   User,
 } from '@ttms/shared';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from '@/lib/client/api';
+import { draftKey, usePersistentDraft } from '@/lib/client/drafts';
 import { isTypingTarget, useMe, usePermissions } from '@/lib/client/hooks';
 import { Markdown } from '@/lib/client/markdown';
 import { toast, useTransientStore } from '@/lib/client/stores';
 import { rememberIssue } from '@/components/shell/TopBar';
 import { AssigneePicker } from '@/components/issue/AssigneePicker';
+import { ConflictBanner } from '@/components/issue/ConflictBanner';
 import { browseHref, parseResultSet, useResultSetKeys } from '@/lib/client/result-set';
 import {
   Avatar,
@@ -93,7 +95,11 @@ export function IssueDetail({ issueKey, compact = false }: { issueKey: string; c
   const [moving, setMoving] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const summaryRef = useRef<HTMLTextAreaElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const commentRef = useRef<HTMLTextAreaElement>(null);
+
+  /** Keyed by the issue, so two tabs on two issues do not share one half-written comment. */
+  const commentDraft = usePersistentDraft(draftKey(issueKey, 'comment'), '');
 
   useEffect(() => {
     if (issue) rememberIssue({ key: issue.key, summary: issue.summary });
@@ -151,7 +157,8 @@ export function IssueDetail({ issueKey, compact = false }: { issueKey: string; c
   const comment = useMutation({
     mutationFn: (body: string) => apiPost<Comment>(`/issues/${encodeURIComponent(issueKey)}/comments`, { body }),
     onSuccess: () => {
-      if (commentRef.current) commentRef.current.value = '';
+      // Only a posted comment clears the draft: a refused one is still unsaved work.
+      commentDraft.reset();
       void queryClient.invalidateQueries({ queryKey });
     },
     onError: (caught) => toast(caught instanceof ApiError ? caught.message : 'Comment not posted', 'error'),
@@ -161,6 +168,12 @@ export function IssueDetail({ issueKey, compact = false }: { issueKey: string; c
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (isTypingTarget(event.target) || event.metaKey || event.ctrlKey) return;
+      // Shortcuts belong to whatever is on top. A dialog over this screen — the create
+      // modal, the assignee picker — owns the keyboard while it is open, so a copy of this
+      // screen outside the topmost dialog stays quiet rather than acting on a keystroke
+      // aimed at something else.
+      const dialog = document.querySelector('[role="dialog"]');
+      if (dialog && rootRef.current && !dialog.contains(rootRef.current)) return;
       if (event.key === 'e') {
         event.preventDefault();
         summaryRef.current?.focus();
@@ -226,7 +239,7 @@ export function IssueDetail({ issueKey, compact = false }: { issueKey: string; c
   const watching = me ? issue.watchers.includes(me.user.id) : false;
 
   return (
-    <div className={compact ? '' : 'page'}>
+    <div className={compact ? '' : 'page'} ref={rootRef}>
       {/* header */}
       <div className="row" style={{ marginBottom: 'var(--space-5)', flexWrap: 'wrap' }}>
         <Link href={`/projects/${project}/board`} className="meta">
@@ -334,6 +347,7 @@ export function IssueDetail({ issueKey, compact = false }: { issueKey: string; c
             ariaLabel="Summary"
             className="wrap-anywhere"
             style={{ fontSize: 'var(--text-heading)', fontFamily: 'var(--font-heading)', fontWeight: 600 }}
+            draftKey={draftKey(issue.key, 'summary')}
             onCommit={(value) => value !== issue.summary && save.mutate({ summary: value })}
           />
 
@@ -342,6 +356,7 @@ export function IssueDetail({ issueKey, compact = false }: { issueKey: string; c
             <DescriptionEditor
               value={issue.description}
               disabledReason={editReason}
+              draftKey={draftKey(issue.key, 'description')}
               onCommit={(value) => value !== issue.description && save.mutate({ description: value })}
             />
           </section>
@@ -461,6 +476,11 @@ export function IssueDetail({ issueKey, compact = false }: { issueKey: string; c
                 ref={commentRef}
                 className="textarea"
                 rows={3}
+                // Controlled, so a half-written comment survives a reload or a re-login. It
+                // is the text people most often lose and least often retype.
+                value={commentDraft.value}
+                dir="auto"
+                onChange={(event) => commentDraft.set(event.target.value)}
                 placeholder={
                   permissions.can('comment.create') ? 'Add a comment. Markdown and @mentions supported.' : 'You cannot comment here'
                 }
@@ -469,20 +489,25 @@ export function IssueDetail({ issueKey, compact = false }: { issueKey: string; c
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
                     event.preventDefault();
-                    const value = event.currentTarget.value.trim();
+                    const value = commentDraft.value.trim();
                     if (value) comment.mutate(value);
                   }
                 }}
               />
               <div className="row">
                 <span className="field-hint">Ctrl/⌘ + Enter to post</span>
+                {commentDraft.restored && (
+                  <span className="meta" role="status">
+                    Restored an unsaved comment.
+                  </span>
+                )}
                 <div className="spacer" />
                 <GuardedButton
                   className="btn btn-primary btn-sm"
                   deniedReason={permissions.reason('comment.create')}
                   disabled={comment.isPending}
                   onClick={() => {
-                    const value = commentRef.current?.value.trim();
+                    const value = commentDraft.value.trim();
                     if (value) comment.mutate(value);
                   }}
                 >
@@ -816,68 +841,6 @@ function ResolutionModal({
  * A conflict is never resolved by overwriting. The banner names the fields that changed
  * and offers keep-mine or take-theirs for each.
  */
-function ConflictBanner({
-  conflict,
-  mine,
-  onKeepMine,
-  onTakeTheirs,
-}: {
-  conflict: { current: IssueView; fields: string[] };
-  mine: IssueView;
-  onKeepMine: (fields: string[]) => void;
-  onTakeTheirs: () => void;
-}) {
-  const changed = conflict.fields.filter(
-    (field) =>
-      JSON.stringify((conflict.current as unknown as Record<string, unknown>)[field]) !==
-      JSON.stringify((mine as unknown as Record<string, unknown>)[field]),
-  );
-
-  return (
-    <div className="banner" role="alert" style={{ marginBottom: 'var(--space-5)', alignItems: 'flex-start' }}>
-      <Icon.Warning />
-      <div className="col" style={{ flex: 1 }}>
-        <strong>Someone else changed this issue while you were editing.</strong>
-        <span className="meta">Nothing has been overwritten. Choose which version to keep.</span>
-        {changed.length > 0 && (
-          <table className="table" style={{ marginTop: 'var(--space-4)' }}>
-            <thead>
-              <tr>
-                <th>Field</th>
-                <th>Theirs (saved)</th>
-                <th>Yours</th>
-              </tr>
-            </thead>
-            <tbody>
-              {changed.map((field) => (
-                <tr key={field}>
-                  <td className="mono meta">{field}</td>
-                  <td className="wrap-anywhere">{display((conflict.current as unknown as Record<string, unknown>)[field])}</td>
-                  <td className="wrap-anywhere">{display((mine as unknown as Record<string, unknown>)[field])}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <div className="row" style={{ marginTop: 'var(--space-4)' }}>
-          <button className="btn btn-sm" onClick={() => onKeepMine(changed)}>
-            Keep mine
-          </button>
-          <button className="btn btn-sm" onClick={onTakeTheirs}>
-            Take theirs
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function display(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—';
-  if (Array.isArray(value)) return value.join(', ');
-  return String(value);
-}
-
 function CommentRow({
   comment,
   canEdit,
@@ -1010,39 +973,55 @@ interface InlineTextareaProps {
   ariaLabel: string;
   className?: string;
   style?: React.CSSProperties;
+  /** Set to keep unsaved text across a reload; see lib/client/drafts.ts. */
+  draftKey?: string;
 }
 
 /** The summary editor. `e` focuses it, Enter commits, Escape reverts. */
 const InlineTextarea = forwardRef<HTMLTextAreaElement, InlineTextareaProps>(function InlineTextarea(
-  { value, onCommit, disabledReason, ariaLabel, className, style },
+  { value, onCommit, disabledReason, ariaLabel, className, style, draftKey: key },
   ref,
 ) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  // Unsaved text outlives a reload and a forced re-login; it is forgotten as soon as the
+  // server agrees with it. See lib/client/drafts.ts.
+  const { value: draft, set: setDraft, reset, restored } = usePersistentDraft(key ?? null, value);
 
   return (
-    <textarea
-      ref={ref}
-      className={`inline-edit ${className ?? ''}`}
-      style={{ resize: 'none', overflow: 'hidden', ...style }}
-      rows={Math.max(1, Math.ceil(draft.length / 60))}
-      value={draft}
-      aria-label={ariaLabel}
-      disabled={Boolean(disabledReason)}
-      title={disabledReason ?? undefined}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => draft !== value && onCommit(draft.trim())}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          event.currentTarget.blur();
-        }
-        if (event.key === 'Escape') {
-          setDraft(value);
-          event.currentTarget.blur();
-        }
-      }}
-    />
+    <>
+      <textarea
+        ref={ref}
+        className={`inline-edit ${className ?? ''}`}
+        style={{ resize: 'none', overflow: 'hidden', ...style }}
+        rows={Math.max(1, Math.ceil(draft.length / 60))}
+        value={draft}
+        // The caret has to sit at the end of the text the typist is reading, whichever way
+        // that text runs, so the base direction follows the content.
+        dir="auto"
+        aria-label={ariaLabel}
+        disabled={Boolean(disabledReason)}
+        title={disabledReason ?? undefined}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => draft !== value && onCommit(draft.trim())}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+          if (event.key === 'Escape') {
+            reset();
+            event.currentTarget.blur();
+          }
+        }}
+      />
+      {restored && (
+        <p className="meta" role="status">
+          Restored an unsaved edit.{' '}
+          <button className="btn btn-quiet btn-sm" onClick={reset}>
+            Discard
+          </button>
+        </p>
+      )}
+    </>
   );
 });
 
@@ -1050,14 +1029,17 @@ function DescriptionEditor({
   value,
   onCommit,
   disabledReason,
+  draftKey: key,
 }: {
   value: string;
   onCommit: (value: string) => void;
   disabledReason: string | null;
+  draftKey?: string;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  const { value: draft, set: setDraft, reset, restored } = usePersistentDraft(key ?? null, value);
+  // A description someone was part-way through re-opens in the editor rather than hiding the
+  // unsaved text behind a rendered copy of the saved one.
+  const [editing, setEditing] = useState(restored);
 
   if (!editing) {
     return (
@@ -1092,10 +1074,11 @@ function DescriptionEditor({
         >
           Save
         </button>
-        <button className="btn btn-sm" onClick={() => { setDraft(value); setEditing(false); }}>
+        <button className="btn btn-sm" onClick={() => { reset(); setEditing(false); }}>
           Cancel
         </button>
         <div className="spacer" />
+        {restored && <span className="meta" role="status">Restored an unsaved edit.</span>}
         <span className="field-hint">Markdown</span>
       </div>
       <details style={{ marginTop: 'var(--space-4)' }}>

@@ -1,5 +1,6 @@
 import { UpdateIssueRequest } from '@ttms/shared';
 import { ok, parseBody, withAuth } from '@/lib/server/api';
+import { resolveIssueForWrite } from '@/lib/server/issues';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -44,8 +45,14 @@ export const GET = withAuth<{ idOrKey: string }>(async ({ runtime, actor, params
 });
 
 export const PATCH = withAuth<{ idOrKey: string }>(async ({ runtime, actor, params, request }) => {
-  const existing = await runtime.services.issues.getByKeyOrId(actor, decodeURIComponent(params.idOrKey));
+  // Body first: whether the caller is holding the row decides 404 against 410.
   const input = await parseBody(request, UpdateIssueRequest);
+  const existing = await resolveIssueForWrite(
+    runtime,
+    actor,
+    decodeURIComponent(params.idOrKey),
+    input.updated_at,
+  );
   const updated = await runtime.services.issues.update(actor, existing.id, input);
   const [view] = await runtime.services.issues.toViews(actor.tenantId, [updated]);
   return ok(view);

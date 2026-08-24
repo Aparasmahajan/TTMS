@@ -102,7 +102,12 @@ export function decodeCell(raw: unknown, column: ColumnDef): unknown {
 
   switch (column.kind) {
     case 'text': {
-      if (blank) return column.default ?? '';
+      // A column declaring `default: null` means a blank cell *is* null — the same rule
+      // the number, datetime and date branches already follow. `?? ''` discarded that,
+      // which turned every nullable id in the file into an empty string on the way back
+      // in: an org-wide membership (project_id blank) stopped being org-wide, and with
+      // it every `admin.*` permission. See `__tests__/org-permissions.test.ts`.
+      if (blank) return column.default === undefined ? '' : column.default;
       if (typeof raw === 'string') return unescapeFormula(raw);
       // A key like "007-1" that Excel turned numeric still has to round-trip.
       return String(raw);

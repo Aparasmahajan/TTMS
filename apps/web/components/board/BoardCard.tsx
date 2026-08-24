@@ -59,7 +59,14 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(function Boa
         <PriorityMarker priority={issue.priority} />
       </div>
 
-      <div className="card-summary wrap-anywhere">{issue.summary}</div>
+      {/*
+        `dir="auto"` on user text, not on the card: the key and the markers around it are
+        always left-to-right, so a right-to-left summary has to isolate itself or the
+        punctuation at its edges migrates into the neighbouring run.
+      */}
+      <div className="card-summary wrap-anywhere" dir="auto">
+        {issue.summary}
+      </div>
 
       {(issue.labels.length > 0 || issue.epic_key) && (
         <div className="card-row" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
@@ -70,7 +77,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(function Boa
             </span>
           )}
           {issue.labels.slice(0, 3).map((label) => (
-            <span key={label} className="chip truncate" title={label}>
+            <span key={label} className="chip truncate" title={label} dir="auto">
               {label}
             </span>
           ))}

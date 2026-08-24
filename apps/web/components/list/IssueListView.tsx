@@ -59,6 +59,10 @@ const ALL_COLUMNS = [
 type ColumnId = (typeof ALL_COLUMNS)[number]['id'];
 
 const DEFAULT_COLUMNS: ColumnId[] = ['key', 'type', 'summary', 'status', 'assignee', 'priority', 'updated'];
+
+/** The bounds a column can be dragged or arrow-keyed between, announced by the resizer. */
+const MIN_COLUMN_WIDTH = 40;
+const MAX_COLUMN_WIDTH = 600;
 const ROW_HEIGHT = 28;
 
 export function IssueListView({ projectKey, projectId }: { projectKey?: string; projectId?: string }) {
@@ -173,7 +177,10 @@ export function IssueListView({ projectKey, projectId }: { projectKey?: string; 
 
   /** Column widths are a per-session preference: dragged with the pointer, nudged with the arrows. */
   function resizeTo(columnId: ColumnId, width: number) {
-    setWidths((current) => ({ ...current, [columnId]: Math.max(40, Math.round(width)) }));
+    setWidths((current) => ({
+      ...current,
+      [columnId]: Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, Math.round(width))),
+    }));
   }
 
   function startResize(event: React.PointerEvent, columnId: ColumnId, startWidth: number) {
@@ -355,7 +362,14 @@ export function IssueListView({ projectKey, projectId }: { projectKey?: string; 
                 className="btn btn-quiet btn-sm truncate"
                 style={{ justifyContent: 'flex-start', height: 'auto', padding: 0, border: 0, flex: '1 1 auto' }}
                 onClick={() => toggleSort(id)}
-                aria-sort={sorted ? (query!.orderBy[0]!.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
+                // `aria-sort` belongs on a columnheader, not on a button — it is invalid
+                // here and axe rejects it. The state goes into the accessible name instead,
+                // which is what a screen reader announces on focus either way.
+                aria-label={
+                  sorted
+                    ? `${column.label}, sorted ${query!.orderBy[0]!.direction === 'asc' ? 'ascending' : 'descending'}`
+                    : `${column.label}, not sorted`
+                }
               >
                 {column.label}
                 {sorted && (query!.orderBy[0]!.direction === 'asc' ? ' ↑' : ' ↓')}
@@ -366,6 +380,12 @@ export function IssueListView({ projectKey, projectId }: { projectKey?: string; 
                   role="separator"
                   aria-orientation="vertical"
                   aria-label={`Resize the ${column.label} column`}
+                  // A focusable separator is a *window splitter*, and the spec requires its
+                  // current value: without aria-valuenow a screen reader can announce the
+                  // control but not what the arrow keys just did.
+                  aria-valuenow={widths[id] ?? column.width}
+                  aria-valuemin={MIN_COLUMN_WIDTH}
+                  aria-valuemax={MAX_COLUMN_WIDTH}
                   tabIndex={0}
                   className="column-resizer"
                   onPointerDown={(event) => startResize(event, id, widths[id] ?? column.width)}
@@ -417,7 +437,11 @@ export function IssueListView({ projectKey, projectId }: { projectKey?: string; 
                     right: 0,
                     transform: `translateY(${virtualRow.start}px)`,
                   }}
-                  aria-selected={selected.includes(issue.id)}
+                  // Not `aria-selected`: that attribute is only allowed inside a listbox,
+                  // grid or tree, and this row is a plain div carrying a checkbox. The
+                  // checkbox already carries the state, both to the eye and to a screen
+                  // reader, so the row needs an attribute for styling and nothing more.
+                  data-selected={selected.includes(issue.id) || undefined}
                 >
                   <input
                     type="checkbox"
@@ -478,7 +502,9 @@ function Cell({
       return <TypeMarker iconKey={issue.type_icon_key} name={issue.type_name} />;
     case 'summary':
       return (
-        <Link href={href} className="truncate" style={{ color: 'var(--ink)' }}>
+        // Isolated for the same reason as on the card: the columns either side of this one
+        // are left-to-right whatever the row happens to contain.
+        <Link href={href} className="truncate" style={{ color: 'var(--ink)' }} dir="auto">
           {issue.summary}
         </Link>
       );

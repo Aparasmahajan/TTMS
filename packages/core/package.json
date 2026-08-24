@@ -13,7 +13,8 @@
     "typecheck": "tsc -b --pretty false",
     "seed": "tsx src/scripts/seed.ts",
     "doctor": "tsx src/scripts/doctor.ts",
-    "import:pg": "tsx src/scripts/import-postgres.ts"
+    "import:pg": "tsx src/scripts/import-postgres.ts",
+    "emit:java": "tsx src/scripts/emit-java.ts"
   },
   "dependencies": {
     "@ttms/shared": "*",

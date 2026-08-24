@@ -21,6 +21,7 @@ import type { IssueType, IssueView, Project, Sprint, Status } from '@ttms/shared
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from '@/lib/client/api';
 import { usePermissions } from '@/lib/client/hooks';
 import { useProjectByKey } from '@/lib/client/project';
+import { browseHref } from '@/lib/client/result-set';
 import { toast, useTransientStore, useUiStore } from '@/lib/client/stores';
 import {
   Avatar,
@@ -308,6 +309,7 @@ export default function BacklogPage() {
               <BacklogSection
                 key={section.id}
                 id={section.id}
+                projectId={project.id}
                 sprint={section.sprint}
                 issues={section.issueIds.map((id) => byId.get(id)).filter(Boolean) as IssueView[]}
                 points={section.points}
@@ -380,6 +382,7 @@ export default function BacklogPage() {
 
 function BacklogSection({
   id,
+  projectId,
   sprint,
   issues,
   points,
@@ -396,6 +399,7 @@ function BacklogSection({
   onEdit,
 }: {
   id: string;
+  projectId: string;
   sprint: Sprint | null;
   issues: IssueView[];
   points: { total: number; done: number };
@@ -475,6 +479,7 @@ function BacklogSection({
               <BacklogRow
                 key={issue.id}
                 issue={issue}
+                projectId={projectId}
                 selected={selected.includes(issue.id)}
                 dragging={draggingId === issue.id}
                 canRank={canRank}
@@ -496,12 +501,14 @@ function BacklogSection({
 
 function BacklogRow({
   issue,
+  projectId,
   selected,
   dragging,
   canRank,
   onSelect,
 }: {
   issue: IssueView;
+  projectId: string;
   selected: boolean;
   dragging: boolean;
   canRank: boolean;
@@ -513,25 +520,54 @@ function BacklogRow({
   });
 
   return (
+    /*
+     * The row itself is not interactive, and that is deliberate. It used to carry dnd-kit's
+     * attributes — which make it a `role="button"` with a tabindex — around a link and a
+     * status chip, and an interactive element wrapping focusable children is both invalid
+     * (`aria-selected` is not allowed on a button) and unusable: a screen reader announces a
+     * button, and Enter on it did nothing, because a div with role="button" gets no
+     * synthesised click. Now the drag handle is the focusable control, the key is the link it
+     * always was, and selection state is announced as text.
+     */
     <div
       ref={setNodeRef}
       className={`list-grid${selected ? ' list-grid-selected' : ''}`}
       style={{
-        gridTemplateColumns: '18px 96px minmax(0, 1fr) 140px 60px 44px 24px',
+        gridTemplateColumns: '16px 18px 96px minmax(0, 1fr) 140px 60px 44px 24px',
         opacity: dragging || isDragging ? 0.4 : 1,
         transform: CSS.Translate.toString(transform),
         transition,
       }}
       onClick={(event) => onSelect(issue.id, event)}
-      aria-selected={selected}
-      {...attributes}
-      {...listeners}
+      data-selected={selected || undefined}
     >
+      {selected && <span className="visually-hidden">Selected. </span>}
+      <button
+        type="button"
+        className="btn btn-quiet btn-icon btn-sm"
+        style={{ width: 16, height: 18, padding: 0, cursor: canRank ? 'grab' : 'not-allowed' }}
+        aria-label={`Reorder ${issue.key}`}
+        disabled={!canRank}
+        onClick={(event) => event.stopPropagation()}
+        {...attributes}
+        {...listeners}
+      >
+        <Icon.Drag />
+      </button>
       <TypeMarker iconKey={issue.type_icon_key} name={issue.type_name} />
-      <Link className="mono meta" href={`/browse/${issue.key}`} onClick={(event) => event.stopPropagation()}>
+      {/* Carries the backlog as the result set, so the detail screen can step through it. */}
+      <Link
+        className="mono meta"
+        href={browseHref(issue.key, { kind: 'backlog', projectId })}
+        onClick={(event) => event.stopPropagation()}
+      >
         {issue.key}
       </Link>
-      <span className="truncate">{issue.summary}</span>
+      {/* Isolated for the same reason as on a card: the columns either side are always
+          left-to-right, whatever the summary happens to be. */}
+      <span className="truncate" dir="auto">
+        {issue.summary}
+      </span>
       <span className="chip truncate">{issue.status_name}</span>
       <PriorityMarker priority={issue.priority} />
       <span className="meta">{issue.story_points ?? '—'}</span>

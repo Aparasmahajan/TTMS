@@ -5,3 +5,4 @@ export * from './rank.js';
 export * from './query.js';
 export * from './api.js';
 export * from './evaluate.js';
+export * from './contract.js';

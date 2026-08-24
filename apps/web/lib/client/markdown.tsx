@@ -156,5 +156,12 @@ export function Markdown({ source }: { source: string }) {
     );
   }
 
-  return <div className="markdown">{blocks.map((block, position) => <Fragment key={position}>{block}</Fragment>)}</div>;
+  // All of this is user-authored, so let the browser pick the base direction per block.
+  return (
+    <div className="markdown" dir="auto">
+      {blocks.map((block, position) => (
+        <Fragment key={position}>{block}</Fragment>
+      ))}
+    </div>
+  );
 }
