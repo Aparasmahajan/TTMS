@@ -104,6 +104,9 @@ export const Icon = {
   Check: ({ size = 12, label }: IconProps) => (
     <svg {...svgProps(size, label)}><path d="m3 8 3.5 3.5L13 5" /></svg>
   ),
+  Print: ({ size = 12, label }: IconProps) => (
+    <svg {...svgProps(size, label)}><path d="M4 6V2h8v4" /><path d="M4 12H2V6h12v6h-2" /><path d="M4 10h8v4H4z" /></svg>
+  ),
 };
 
 const TYPE_ICONS: Record<string, (props: IconProps) => JSX.Element> = {

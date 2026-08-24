@@ -8,5 +8,7 @@ export const POST = withAuth<{ idOrKey: string }>(async ({ runtime, actor, param
   const issue = await runtime.services.issues.getByKeyOrId(actor, decodeURIComponent(params.idOrKey));
   const input = await parseBody(request, MoveIssueRequest);
   const moved = await runtime.services.issues.move(actor, issue.id, input.target_project_id, input.status_map);
-  return ok(moved);
+  // The project changed, so the type and status names did too — the view carries them.
+  const [view] = await runtime.services.issues.toViews(actor.tenantId, [moved]);
+  return ok(view);
 });

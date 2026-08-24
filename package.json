@@ -14,25 +14,38 @@
     "seed": "npm run seed -w @ttms/core",
     "doctor": "npm run doctor -w @ttms/core",
     "import:pg": "npm run import:pg -w @ttms/core",
+    "contracts:emit": "tsx packages/shared/src/scripts/emit-openapi.ts",
+    "emit:java": "npm run emit:java -w @ttms/core",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:mock": "playwright test --config playwright.mock.config.ts",
     "typecheck": "tsc -b tsconfig.json --pretty false",
     "lint": "eslint . --ext .ts,.tsx --max-warnings 0",
     "format": "prettier --write \"**/*.{ts,tsx,md,json,css}\"",
     "prepare": "husky || true"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
+    "@playwright/test": "^1.62.1",
+    "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.10.2",
+    "@types/pg": "^8.21.0",
     "@typescript-eslint/eslint-plugin": "^8.18.0",
     "@typescript-eslint/parser": "^8.18.0",
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^9.1.0",
     "husky": "^9.1.7",
+    "js-yaml": "^4.3.1",
+    "pg-mem": "^3.0.14",
     "prettier": "^3.4.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "zod-to-json-schema": "^3.25.2"
+  },
+  "optionalDependencies": {
+    "pg": "^8.23.0"
   },
   "engines": {
     "node": ">=20.11"

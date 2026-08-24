@@ -764,6 +764,12 @@ kbd {
 .chart-line-ideal { fill: none; stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .chart-marker-actual { fill: var(--surface); stroke: var(--accent); stroke-width: 1.5; }
 
+/* The epic burndown's scope line. Its dash is long-short where the ideal line's is even,
+ * and its marker is a triangle where the remaining line's is a square, so the two are told
+ * apart on a monochrome printout and by anyone who does not see the accent (§12). */
+.chart-line-scope { fill: none; stroke: var(--ink-tertiary); stroke-width: 1.5; stroke-dasharray: 8 3 2 3; stroke-linejoin: round; }
+.chart-marker-scope { fill: var(--surface); stroke: var(--ink-tertiary); stroke-width: 1.5; }
+
 .chart-bar-committed { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
 .chart-bar-completed { fill: var(--accent); stroke: var(--accent); stroke-width: 1; }
 
@@ -823,3 +829,66 @@ kbd {
 
 /* Right-to-left summaries and one-word 200-character strings must both survive. */
 [dir='rtl'] .card, [dir='rtl'] .list-grid { text-align: right; }
+
+/* ---------------------------------------------------------------------------
+ * Print
+ *
+ * A sprint report gets taken into a room and put on a table, so it has to survive
+ * leaving the browser. On paper the application chrome is noise — nobody can click a
+ * sidebar on a sheet of paper — so what is left is the panels, on white, with the
+ * heading that says which project and which window this was.
+ *
+ * `.print-only` is the pair of `.no-print`: both exist so a screen and a page can say
+ * different things without a second component.
+ * ------------------------------------------------------------------------ */
+
+.print-only { display: none; }
+
+@media print {
+  .no-print, .topbar, .sidebar, .toast-region, .skip-link { display: none !important; }
+
+  .print-only { display: flex; }
+  .print-header {
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-5);
+    font-size: var(--text-small);
+  }
+
+  /* Scrolling containers become the page: everything has to be laid out, not clipped. */
+  .main-scroll, .page, .page-wide { overflow: visible !important; height: auto !important; }
+  .page-wide { padding: 0; }
+
+  /* Ink on paper: the dark theme would otherwise print a black rectangle. */
+  :root, [data-theme='dark'] {
+    --ground: #ffffff;
+    --surface: #ffffff;
+    --ink: #000000;
+    --ink-secondary: #1a1a1a;
+    --ink-tertiary: #444444;
+  }
+
+  .panel {
+    border: 1px solid #999;
+    box-shadow: none;
+    /* A chart split across two sheets is unreadable, so keep each panel whole. */
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: var(--space-5);
+  }
+
+  /* The charts publish their numbers as a visually-hidden table (§9); on paper that
+     table is the accessible copy *and* the one someone can read the exact figures off. */
+  .visually-hidden {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    clip: auto !important;
+    clip-path: none !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    margin-top: var(--space-4);
+  }
+
+  a[href]::after { content: ''; }
+}

@@ -1,6 +1,7 @@
 import { loadConfig, type Config } from './config.js';
 import { logger } from './logger.js';
 import { ExcelRepositories } from './repos/excel/repositories.js';
+import { createPgClient } from './repos/sql/pg-client.js';
 import { SqlRepositories } from './repos/sql/repositories.js';
 import type { Repositories } from './repos/types.js';
 import { AccessService } from './services/access.service.js';
@@ -39,8 +40,24 @@ export function createStorageDriver(config: Config): StorageDriver {
   }
 }
 
-export function createRepositories(store: WorkbookStore, config: Config): Repositories {
-  return config.repoAdapter === 'sql' ? new SqlRepositories() : new ExcelRepositories(store);
+/**
+ * The workbook is still booted when REPO_ADAPTER=sql — nothing reads it, but the store
+ * is what surfaces a read-only file or a failed migration, and switching adapter should
+ * not silently change what a broken workbook does. The connection is opened here so a
+ * bad DATABASE_URL fails at boot rather than on the first request.
+ */
+export async function createRepositories(
+  store: WorkbookStore,
+  config: Config,
+): Promise<{ repos: Repositories; close: () => Promise<void> }> {
+  if (config.repoAdapter !== 'sql') {
+    return { repos: new ExcelRepositories(store), close: async () => undefined };
+  }
+  if (!config.databaseUrl) {
+    throw new Error('REPO_ADAPTER=sql requires DATABASE_URL. See .env.example.');
+  }
+  const client = await createPgClient({ connectionString: config.databaseUrl });
+  return { repos: new SqlRepositories(client), close: () => client.end() };
 }
 
 export interface Services {
@@ -93,7 +110,7 @@ export async function createRuntime(overrides?: Partial<Config>): Promise<Runtim
   const driver = createStorageDriver(config);
   const store = new WorkbookStore({ driver });
   await store.boot();
-  const repos = createRepositories(store, config);
+  const { repos, close } = await createRepositories(store, config);
   const services = createServices(repos, config);
 
   return {
@@ -101,7 +118,10 @@ export async function createRuntime(overrides?: Partial<Config>): Promise<Runtim
     store,
     repos,
     services,
-    shutdown: () => store.shutdown(),
+    shutdown: async () => {
+      await store.shutdown();
+      await close();
+    },
   };
 }
 

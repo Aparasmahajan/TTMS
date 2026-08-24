@@ -3,7 +3,7 @@
 import { useId } from 'react';
 
 /**
- * The three §8.10 charts, drawn by hand.
+ * The four §8.10 charts, drawn by hand.
  *
  * There is no charting dependency in this build and there is not meant to be one: the
  * server computes the series (`report.service.ts`) and this file turns numbers into
@@ -38,6 +38,12 @@ export interface VelocityPoint {
 export interface CumulativeFlowPoint {
   date: string;
   counts: Record<string, number>;
+}
+
+export interface EpicBurndownPoint {
+  date: string;
+  total: number;
+  remaining: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -209,6 +215,109 @@ export function BurndownChart({ points, sprintName }: { points: BurndownPoint[];
         caption={`Burndown for ${sprintName}: points remaining and ideal, per day`}
         headers={['Day', 'Remaining', 'Ideal']}
         rows={points.map((point) => [point.date, point.remaining, point.ideal])}
+      />
+    </figure>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Epic burndown
+// ---------------------------------------------------------------------------
+
+/**
+ * Scope against remaining, per day, for one epic.
+ *
+ * Two real lines and no ideal, because an epic has no agreed end date to draw one to. The
+ * scope line is what a sprint burndown does not have and what an epic needs: when it
+ * climbs as fast as the remaining line falls, the epic is being added to as fast as it is
+ * being finished, and that is visible here at a glance and nowhere else in the product.
+ */
+export function EpicBurndownChart({
+  points,
+  epicKey,
+  epicSummary,
+  unit,
+}: {
+  points: EpicBurndownPoint[];
+  epicKey: string;
+  epicSummary: string;
+  unit: 'points' | 'issues';
+}) {
+  const ticks = ticksFor(Math.max(...points.map((point) => point.total), 0));
+  const top = ticks[ticks.length - 1] ?? 1;
+  const every = labelEvery(points.length);
+  const noun = unit === 'points' ? 'Points' : 'Issues';
+
+  const path = (pick: (point: EpicBurndownPoint) => number) =>
+    points
+      .map((point, index) => `${index === 0 ? 'M' : 'L'}${xOf(index, points.length)} ${yOf(pick(point), top)}`)
+      .join(' ');
+
+  /** A triangle, so the scope series is not the accent line with a different colour. */
+  const triangle = (x: number, y: number) => `M${x} ${y - 3} L${x + 3} ${y + 2.5} L${x - 3} ${y + 2.5} Z`;
+
+  return (
+    <figure className="chart-figure">
+      <svg className="chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" aria-hidden focusable="false">
+        <Grid ticks={ticks} top={top} />
+
+        <path className="chart-line-scope" d={path((point) => point.total)} />
+        <path className="chart-line-actual" d={path((point) => point.remaining)} />
+
+        {points.map((point, index) =>
+          index % every === 0 || index === points.length - 1 ? (
+            <g key={point.date}>
+              <path
+                className="chart-marker-scope"
+                d={triangle(xOf(index, points.length), yOf(point.total, top))}
+              />
+              <rect
+                className="chart-marker-actual"
+                x={xOf(index, points.length) - 2.5}
+                y={yOf(point.remaining, top) - 2.5}
+                width={5}
+                height={5}
+              />
+            </g>
+          ) : null,
+        )}
+
+        {points.map((point, index) =>
+          index % every === 0 || index === points.length - 1 ? (
+            <text
+              key={point.date}
+              className="chart-tick"
+              x={xOf(index, points.length)}
+              y={PAD.top + PLOT.h + 14}
+              textAnchor="middle"
+            >
+              {shortDate(point.date)}
+            </text>
+          ) : null,
+        )}
+      </svg>
+
+      <div className="chart-legend">
+        <span className="chart-legend-item">
+          <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden focusable="false">
+            <path className="chart-line-scope" d="M1 5h24" />
+            <path className="chart-marker-scope" d="M13 2 L16 7.5 L10 7.5 Z" />
+          </svg>
+          {noun} in scope (triangle)
+        </span>
+        <span className="chart-legend-item">
+          <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden focusable="false">
+            <path className="chart-line-actual" d="M1 5h24" />
+            <rect className="chart-marker-actual" x="10.5" y="2.5" width="5" height="5" />
+          </svg>
+          {noun} remaining (square)
+        </span>
+      </div>
+
+      <DataTable
+        caption={`Epic burndown for ${epicKey} ${epicSummary}: ${noun.toLowerCase()} in scope and remaining, per day`}
+        headers={['Day', `${noun} in scope`, `${noun} remaining`]}
+        rows={points.map((point) => [point.date, point.total, point.remaining])}
       />
     </figure>
   );

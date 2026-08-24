@@ -344,6 +344,12 @@ export const UpdateUserRequest = z.object({
   reassign_issues_to: uuid.nullable().optional(),
 });
 
+export const UpdateTenantRequest = z.object({
+  name: z.string().min(1).max(120).optional(),
+  logo_url: z.string().nullable().optional(),
+});
+export type UpdateTenantRequest = z.infer<typeof UpdateTenantRequest>;
+
 export const UpsertRoleRequest = z.object({
   key: z.string().min(1).max(60).optional(),
   name: z.string().min(1).max(80),

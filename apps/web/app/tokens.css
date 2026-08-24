@@ -20,12 +20,21 @@
 
   --ink: #171b1f;
   --ink-secondary: #4a545e;
-  --ink-tertiary: #6d7883;
+  /* Metadata text at 11px, so 4.5:1 applies and the large-text exemption does not. The
+   * earlier #6d7883 cleared it on white and reached only 4.1:1 on the page ground, which is
+   * where most metadata is actually read. This value clears it on the ground, the surface
+   * and a board column alike. */
+  --ink-tertiary: #5f6a73;
   --ink-inverse: #ffffff;
 
-  /* --- lines ----------------------------------------------------------- */
+  /* --- lines -----------------------------------------------------------
+   * `--line-strong` draws control borders — buttons, inputs, selects — which WCAG 1.4.11
+   * holds to 3:1 against their background because they are what identifies the control.
+   * The earlier #9aa4ae reached only 2.3:1 on white; this value clears 3:1 on the surface,
+   * the ground and a board column alike. `--line` and `--line-faint` stay decorative: they
+   * separate regions that spacing and background already separate. */
   --line: #cdd3d9;
-  --line-strong: #9aa4ae;
+  --line-strong: #74808c;
   --line-faint: #e2e6e9;
   --hairline: 1px;
 
@@ -117,11 +126,14 @@
 
   --ink: #e6eaee;
   --ink-secondary: #a8b3bd;
-  --ink-tertiary: #7d8892;
+  /* #7d8892 cleared 4.5:1 on the surface and reached 4.1:1 on --accent-faint, which is the
+   * background of the active sidebar item — where metadata is read most. */
+  --ink-tertiary: #8b959e;
   --ink-inverse: #101418;
 
   --line: #333c45;
-  --line-strong: #4c5762;
+  /* 3.4:1 on the surface, where #4c5762 reached 2.2:1. Same reasoning as the light theme. */
+  --line-strong: #697480;
   --line-faint: #262d34;
 
   --accent: #5b93cc;
